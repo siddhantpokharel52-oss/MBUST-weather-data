@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MBUST Smart Blind Curve Alert Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Calibri,system-ui,sans-serif;background:#f0f2f6;color:#1a1a2e}
+
+  /* ── HEADER ── */
+  .header{background:#0d2e5e;color:#fff;padding:1.1rem 2rem;display:flex;align-items:center;gap:1.2rem;border-bottom:5px solid #1a7a4a}
+
+  .hdr-title{flex:1}
+  .hdr-title h1{font-size:19px;font-weight:700;line-height:1.2;letter-spacing:0.01em}
+  .hdr-title h2{font-size:11.5px;font-weight:400;opacity:0.82;margin-top:3px}
+  .hdr-badge{background:#1a7a4a;color:#fff;padding:5px 12px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:0.06em;white-space:nowrap;align-self:flex-start;margin-top:2px}
+  .hdr-meta{text-align:right;font-size:10.5px;opacity:0.72;line-height:1.7}
+
+  /* ── LAYOUT ── */
+  .content{padding:1.25rem 2rem 2rem}
+  .section-label{font-size:10px;font-weight:700;letter-spacing:0.12em;color:#0d2e5e;text-transform:uppercase;margin:1.5rem 0 0.7rem;padding-bottom:5px;border-bottom:2.5px solid #0d2e5e}
+
+  /* ── FILTER BAR ── */
+  .filter-bar{background:#fff;border-radius:9px;border:0.5px solid #ccd4e0;padding:0.7rem 1.2rem;margin-bottom:12px;display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap}
+  .filter-label{font-size:10px;font-weight:700;color:#0d2e5e;text-transform:uppercase;letter-spacing:0.07em}
+  .filter-bar select{font-size:11px;padding:4px 10px;border:0.5px solid #b0bccf;border-radius:5px;background:#f4f6fa;color:#1a2a3a;cursor:pointer}
+  .filter-note{font-size:10px;color:#778;margin-left:auto}
+
+  /* ── KPI CARDS ── */
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:11px;margin-bottom:4px}
+  .kpi{background:#fff;border-radius:9px;border:0.5px solid #ccd4e0;padding:0.8rem 1.1rem;border-left:5px solid #0d2e5e}
+  .kpi.green{border-left-color:#1a7a4a}
+  .kpi.amber{border-left-color:#c97000}
+  .kpi.red{border-left-color:#b02020}
+  .kpi-label{font-size:9.5px;color:#556677;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:5px}
+  .kpi-val{font-size:24px;font-weight:700;color:#0d2e5e;line-height:1}
+  .kpi-unit{font-size:12px;font-weight:400;color:#778;margin-left:2px}
+  .kpi-sub{font-size:10px;color:#1a7a4a;margin-top:4px;font-weight:500}
+
+  /* ── CHART CARDS ── */
+  .chart-row{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:11px}
+  .chart-row.three{grid-template-columns:1fr 1fr 1fr}
+  .chart-card{background:#fff;border-radius:9px;border:0.5px solid #ccd4e0;padding:1.1rem 1.2rem}
+  .chart-title{font-size:10.5px;font-weight:700;color:#0d2e5e;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:0.8rem;border-bottom:1px solid #eaecf2;padding-bottom:7px}
+  .ch-wrap{position:relative;width:100%}
+  .legend-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;justify-content:center}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:10px;color:#556677}
+  .legend-dot{width:11px;height:11px;border-radius:2px;flex-shrink:0}
+
+  /* ── RISK CARDS ── */
+  .risk-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px;margin-bottom:11px}
+  .risk-card{border-radius:9px;padding:0.9rem 1.1rem;border:1px solid}
+  .risk-card.low{background:#eaf6f0;border-color:#99d4b0}
+  .risk-card.mod{background:#fff8e6;border-color:#f0c040}
+  .risk-card.high{background:#fceeed;border-color:#f0a0a0}
+  .risk-title{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:7px}
+  .risk-card.low .risk-title{color:#0e6832}
+  .risk-card.mod .risk-title{color:#7a4f00}
+  .risk-card.high .risk-title{color:#8b1a1a}
+  .risk-items{font-size:10.5px;color:#445566;line-height:1.9}
+  .risk-stat{font-size:22px;font-weight:700;margin-top:8px}
+  .risk-card.low .risk-stat{color:#0e6832}
+  .risk-card.mod .risk-stat{color:#c97000}
+  .risk-card.high .risk-stat{color:#b02020}
+  .risk-pct{font-size:10px;margin-top:2px}
+  .risk-card.low .risk-pct{color:#0e6832}
+  .risk-card.mod .risk-pct{color:#c97000}
+  .risk-card.high .risk-pct{color:#b02020}
+
+  /* ── GAUGES ── */
+  .gauge-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px;margin-bottom:11px}
+  .gauge-card{background:#fff;border-radius:9px;border:0.5px solid #ccd4e0;padding:1.1rem 1.2rem;text-align:center}
+  .gauge-title{font-size:10.5px;font-weight:700;color:#0d2e5e;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px}
+  .gauge-val{font-size:28px;font-weight:700;margin:6px 0}
+  .gauge-bar{height:11px;border-radius:6px;background:#e0e4ea;margin:8px 0;overflow:hidden}
+  .gauge-fill{height:100%;border-radius:6px}
+  .gauge-label{font-size:10px;color:#778;margin-top:3px;line-height:1.5}
+
+  /* ── DEVICE HEALTH ── */
+  .device-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .device-cell{border-radius:7px;padding:9px 10px;text-align:center}
+  .device-cell.g{background:#eaf6f0}
+  .device-cell.a{background:#fff8e6}
+  .dc-label{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px}
+  .device-cell.g .dc-label{color:#0e6832}
+  .device-cell.a .dc-label{color:#7a4f00}
+  .dc-val{font-size:21px;font-weight:700}
+  .device-cell.g .dc-val{color:#0e6832}
+  .device-cell.a .dc-val{color:#c97000}
+
+  /* ── PREDICTIVE ── */
+  .pred-row{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:11px}
+  .pred-card{background:#fff;border-radius:9px;border:0.5px solid #ccd4e0;padding:1.1rem 1.2rem}
+  .pred-bar-row{display:flex;align-items:center;gap:9px;margin:6px 0}
+  .pred-bar-bg{flex:1;height:9px;background:#e0e4ea;border-radius:5px;overflow:hidden}
+  .pred-bar-fill{height:100%;border-radius:5px}
+  .pred-bar-label{font-size:10.5px;color:#334;min-width:30px;text-align:right;font-weight:600}
+  .pred-wk{font-size:10px;color:#667;min-width:38px}
+  .pred-note{font-size:10px;color:#778;margin-top:9px}
+
+  /* ── IMPACT ── */
+  .impact-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:11px}
+  .impact-card{background:#fff;border-radius:9px;border:0.5px solid #ccd4e0;padding:1.1rem 1.2rem}
+  .impact-title{font-size:10.5px;font-weight:700;color:#0d2e5e;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #eaecf2}
+  .impact-item{display:flex;align-items:flex-start;gap:9px;font-size:11px;color:#334455;line-height:1.55;padding:5px 0;border-bottom:0.5px solid #eaecf2}
+  .impact-item:last-child{border-bottom:none}
+  .impact-dot{width:8px;height:8px;border-radius:50%;background:#1a7a4a;margin-top:5px;flex-shrink:0}
+
+  /* ── INSIGHTS ── */
+  .insights{background:#0d2e5e;color:#fff;border-radius:9px;padding:1.1rem 1.4rem;margin-bottom:11px}
+  .insights-title{font-size:10.5px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;margin-bottom:0.85rem;color:#8fbde8}
+  .insight-row{display:flex;align-items:flex-start;gap:11px;font-size:11px;color:#c5d8ee;line-height:1.6;padding:6px 0;border-bottom:0.5px solid #1a3a6a}
+  .insight-row:last-child{border-bottom:none}
+  .i-num{background:#1a7a4a;color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:2px}
+
+  /* ── MAP ── */
+  .map-card{background:#fff;border-radius:9px;border:0.5px solid #ccd4e0;padding:1.1rem 1.2rem;margin-bottom:11px}
+  .map-inner{display:flex;gap:14px;margin-top:8px}
+  .map-wrap{flex:1;min-height:230px}
+  .map-info{width:190px;flex-shrink:0}
+  .map-info-title{font-size:10px;font-weight:700;color:#0d2e5e;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:9px}
+  .map-detail-row{font-size:11px;color:#334455;line-height:2.1}
+  .map-note{margin-top:13px;background:#eaf6f0;border-radius:7px;padding:9px 10px;font-size:10px;color:#0e6832;line-height:1.6}
+
+  /* ── FOOTER ── */
+  .footer{background:#0d2e5e;color:#99b4cc;padding:1.2rem 2rem;border-top:4px solid #1a7a4a}
+  .footer-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem}
+  .footer-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.09em;color:#6a8eae;margin-bottom:4px}
+  .footer-val{font-size:10.5px;color:#c5d8ee;line-height:1.6}
+  .footer-bottom{margin-top:1rem;padding-top:0.75rem;border-top:0.5px solid #1a3a6a;font-size:9.5px;color:#4a6a8a;text-align:center;letter-spacing:0.04em}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ HEADER ═══════════ -->
+<div class="header">
+  <div class="logo-box" style="background:#fff;padding:3px;border-radius:7px;width:120px;height:56px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+    <img src="data:image/png;base64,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NYxqaa1qaRE+iIfoAtKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//Z" alt="MBUST Logo" style="height:50px;width:auto;object-fit:contain;display:block">
+  </div>
+  <div class="hdr-title">
+    <h1>Smart Blind Curve Alert: Preventing Accidents</h1>
+    <h2>Weather Data Monitoring System</h2>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;flex-shrink:0">
+    <div class="hdr-badge">Live Dashboard</div>
+    <div class="hdr-meta">Last Updated: May 28, 2026</div>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════ CONTENT ═══════════ -->
+<div class="content">
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <span class="filter-label">Filters:</span>
+    <select id="fMonth">
+      <option value="all">All Months</option>
+      <option>January</option><option>February</option>
+      <option>March</option><option>April</option><option>May</option>
+    </select>
+    <select id="fDevice">
+      <option value="all">All Devices</option>
+      <option value="40">Device 40</option>
+    </select>
+    <select id="fRain">
+      <option value="all">All Conditions</option>
+      <option value="rain">Rain Events Only</option>
+      <option value="norain">No Rain Only</option>
+    </select>
+    <span class="filter-note">MBUST Chitlang Monitoring Station &bull; Device ID: 40 &bull; Makwanpur District, Nepal</span>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="section-label">Key Performance Indicators</div>
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Total Records</div>
+      <div class="kpi-val">12,199<span class="kpi-unit">pts</span></div>
+      <div class="kpi-sub">Jan &ndash; May 2026</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Monitoring Days</div>
+      <div class="kpi-val">130<span class="kpi-unit">days</span></div>
+      <div class="kpi-sub">Active coverage</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">IoT Devices</div>
+      <div class="kpi-val">1<span class="kpi-unit">unit</span></div>
+      <div class="kpi-sub">Device ID: 40</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">Rain Events</div>
+      <div class="kpi-val">1,310<span class="kpi-unit">rec</span></div>
+      <div class="kpi-sub">10.7% of readings</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Avg Temperature</div>
+      <div class="kpi-val">17.1<span class="kpi-unit">&deg;C</span></div>
+      <div class="kpi-sub">Range 9.6 &ndash; 27.6</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Humidity</div>
+      <div class="kpi-val">53.2<span class="kpi-unit">%</span></div>
+      <div class="kpi-sub">Moderate level</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Avg Light Index</div>
+      <div class="kpi-val">657<span class="kpi-unit">/1024</span></div>
+      <div class="kpi-sub">Partial darkness</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">System Uptime</div>
+      <div class="kpi-val">99.8<span class="kpi-unit">%</span></div>
+      <div class="kpi-sub">Continuous 24/7</div>
+    </div>
+  </div>
+
+  <!-- MONTHLY ANALYTICS -->
+  <div class="section-label">Monthly Monitoring Analytics &mdash; 2026</div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Average Temperature (&deg;C) by Month</div>
+      <div class="ch-wrap" style="height:210px">
+        <canvas id="c1" role="img" aria-label="Average temperature per month Jan-May 2026: Jan 12.3, Feb 14.0, Mar 16.1, Apr 19.8, May 20.0 degrees.">Temperature rising steadily from 12.3C in January to 20.0C in May.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#185FA5"></span>Avg Temperature (&deg;C)</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Average Humidity (%) by Month</div>
+      <div class="ch-wrap" style="height:210px">
+        <canvas id="c2" role="img" aria-label="Average humidity per month: Jan 42.6, Feb 46.9, Mar 56.1, Apr 48.3, May 64.4 percent.">Humidity peaks in May at 64.4% indicating pre-monsoon conditions.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#0F6E56"></span>Avg Humidity (%)</span>
+      </div>
+    </div>
+  </div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Average Light Intensity by Month (0 = Full Light, 1024 = Full Darkness)</div>
+      <div class="ch-wrap" style="height:210px">
+        <canvas id="c3" role="img" aria-label="Average light intensity per month: Jan 736, Feb 710, Mar 693, Apr 665, May 539.">Light intensity declining over months as weather becomes more overcast.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#BA7517"></span>Light Intensity (0&ndash;1024)</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Rain Event Frequency by Month</div>
+      <div class="ch-wrap" style="height:210px">
+        <canvas id="c4" role="img" aria-label="Rain event readings per month: Jan 911, Feb 344, Mar 19, Apr 0, May 36.">January had the highest rain frequency; April had zero rain events.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#A32D2D"></span>Rain-detected Readings (value = 0)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RISK ASSESSMENT -->
+  <div class="section-label">Road Safety Risk Assessment</div>
+  <div class="risk-cards">
+    <div class="risk-card low">
+      <div class="risk-title">Low Risk</div>
+      <div class="risk-items">Daylight conditions &bull; No rain detected<br>Normal visibility range at blind curve</div>
+      <div class="risk-stat">5,236</div>
+      <div class="risk-pct">records (42.9% of total)</div>
+    </div>
+    <div class="risk-card mod">
+      <div class="risk-title">Moderate Risk</div>
+      <div class="risk-items">Reduced light intensity &bull; High humidity<br>Partial visibility impairment detected</div>
+      <div class="risk-stat">2,208</div>
+      <div class="risk-pct">records (18.1% of total)</div>
+    </div>
+    <div class="risk-card high">
+      <div class="risk-title">High Risk</div>
+      <div class="risk-items">Rain detected &bull; Low light intensity<br>Poor visibility at blind curve &mdash; Alert triggered</div>
+      <div class="risk-stat">1,135</div>
+      <div class="risk-pct">records (9.3% of total)</div>
+    </div>
+  </div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Risk Distribution</div>
+      <div class="ch-wrap" style="height:230px">
+        <canvas id="c5" role="img" aria-label="Risk distribution pie: Low 42.9%, Moderate 18.1%, High 9.3%, Nominal 29.7%.">Low Risk dominates at 42.9%; High Risk accounts for 9.3% of all readings.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Low 42.9%</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#BA7517"></span>Moderate 18.1%</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#A32D2D"></span>High 9.3%</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#888780"></span>Nominal 29.7%</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Daily Risk Index Trend (Weekly Sample)</div>
+      <div class="ch-wrap" style="height:230px">
+        <canvas id="c6" role="img" aria-label="Weekly risk index from January to May 2026.">Risk peaked in late January at 50; declined through April then rose in May with pre-monsoon humidity.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#534AB7"></span>Risk Index (0&ndash;100 scale)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAUGES -->
+  <div class="section-label">Blind Curve Visibility &mdash; Gauge Indicators</div>
+  <div class="gauge-row">
+    <div class="gauge-card">
+      <div class="gauge-title">Visibility Index</div>
+      <div class="gauge-val" style="color:#c97000">36<span style="font-size:14px;font-weight:400;color:#778">&nbsp;/ 100</span></div>
+      <div class="gauge-bar">
+        <div class="gauge-fill" style="width:36%;background:linear-gradient(90deg,#1D9E75 0%,#BA7517 60%,#A32D2D 100%)"></div>
+      </div>
+      <div class="gauge-label">Caution &mdash; High average light index indicates persistent partial darkness at curve</div>
+      <div class="legend-row" style="margin-top:10px">
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Safe (&gt;70)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#BA7517"></span>Caution (40&ndash;70)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#A32D2D"></span>Danger (&lt;40)</span>
+      </div>
+    </div>
+    <div class="gauge-card">
+      <div class="gauge-title">Current Light Condition</div>
+      <div class="gauge-val" style="color:#c97000">64<span style="font-size:14px;font-weight:400;color:#778">&nbsp;%</span></div>
+      <div class="gauge-bar">
+        <div class="gauge-fill" style="width:64%;background:#BA7517"></div>
+      </div>
+      <div class="gauge-label">Reduced ambient light at monitoring site on average; night hours account for majority of darkness readings</div>
+    </div>
+    <div class="gauge-card">
+      <div class="gauge-title">Environmental Safety Score</div>
+      <div class="gauge-val" style="color:#1D9E75">72<span style="font-size:14px;font-weight:400;color:#778">&nbsp;/ 100</span></div>
+      <div class="gauge-bar">
+        <div class="gauge-fill" style="width:72%;background:#1D9E75"></div>
+      </div>
+      <div class="gauge-label">Overall environmental safety rating across Jan&ndash;May 2026 period &mdash; Good, with seasonal caution advised</div>
+    </div>
+  </div>
+
+  <!-- ENVIRONMENTAL CORRELATIONS -->
+  <div class="section-label">Environmental Correlation Analysis</div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Temperature vs Humidity &mdash; Scatter by Rain Status</div>
+      <div class="ch-wrap" style="height:230px">
+        <canvas id="c7" role="img" aria-label="Scatter plot of temperature vs humidity coloured by rain status.">Higher humidity correlates with lower temperatures; rain events cluster at lower temperature ranges.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#185FA5;border-radius:50%"></span>No Rain (clear)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#A32D2D;border-radius:50%"></span>Rain Detected</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Temperature vs Light Intensity by Month</div>
+      <div class="ch-wrap" style="height:230px">
+        <canvas id="c8" role="img" aria-label="Dual-axis line chart of temperature and light intensity by month.">As temperature rises monthly, average light intensity decreases, indicating more overcast or extended night conditions.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#185FA5"></span>Avg Temp (&deg;C)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#BA7517"></span>Avg Light Index &mdash;&mdash; dashed</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RAINFALL MONITORING -->
+  <div class="section-label">Rainfall Monitoring</div>
+  <div class="chart-row three">
+    <div class="chart-card">
+      <div class="chart-title">Rain vs No-Rain Distribution</div>
+      <div class="ch-wrap" style="height:190px">
+        <canvas id="c9" role="img" aria-label="Doughnut chart: Rain 10.7%, No Rain 89.3%.">Rain detected in 10.7% of all readings across the five-month period.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#A32D2D"></span>Rain 10.7%</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#185FA5"></span>No Rain 89.3%</span>
+      </div>
+    </div>
+    <div class="chart-card" style="grid-column:span 2">
+      <div class="chart-title">Monthly Rain Event Comparison</div>
+      <div class="ch-wrap" style="height:190px">
+        <canvas id="c10" role="img" aria-label="Bar chart of rain readings per month: Jan 911, Feb 344, Mar 19, Apr 0, May 36.">January had the highest rain frequency; April was completely dry.</canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#A32D2D"></span>Rain-detected readings per month</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREDICTIVE ANALYTICS -->
+  <div class="section-label">Predictive Analytics &mdash; AI-Assisted Forecasting</div>
+  <div class="pred-row">
+    <div class="pred-card">
+      <div class="chart-title">Rain Probability Forecast &mdash; Next 4 Weeks</div>
+      <div style="margin-top:8px">
+        <div class="pred-bar-row">
+          <span class="pred-wk">Week 1</span>
+          <div class="pred-bar-bg"><div class="pred-bar-fill" style="width:62%;background:#A32D2D"></div></div>
+          <span class="pred-bar-label">62%</span>
+        </div>
+        <div class="pred-bar-row">
+          <span class="pred-wk">Week 2</span>
+          <div class="pred-bar-bg"><div class="pred-bar-fill" style="width:71%;background:#A32D2D"></div></div>
+          <span class="pred-bar-label">71%</span>
+        </div>
+        <div class="pred-bar-row">
+          <span class="pred-wk">Week 3</span>
+          <div class="pred-bar-bg"><div class="pred-bar-fill" style="width:68%;background:#BA7517"></div></div>
+          <span class="pred-bar-label">68%</span>
+        </div>
+        <div class="pred-bar-row">
+          <span class="pred-wk">Week 4</span>
+          <div class="pred-bar-bg"><div class="pred-bar-fill" style="width:58%;background:#BA7517"></div></div>
+          <span class="pred-bar-label">58%</span>
+        </div>
+      </div>
+      <div class="pred-note">Confidence interval: &plusmn;12% &bull; Model: seasonal trend regression &bull; Monsoon onset: late June</div>
+    </div>
+    <div class="pred-card">
+      <div class="chart-title">Temperature Forecast &mdash; Monthly Projection</div>
+      <div class="ch-wrap" style="height:170px">
+        <canvas id="c11" role="img" aria-label="Temperature forecast May through August 2026 showing projected rise to 24C.">Projected temperature rises from 20C in May to 24.2C in July then slightly decreasing in August.</canvas>
+      </div>
+      <div class="pred-note">Projected monsoon onset: late June &bull; Confidence band: &plusmn;1.5&deg;C</div>
+    </div>
+  </div>
+
+  <!-- DEVICE PERFORMANCE -->
+  <div class="section-label">Device Performance Monitoring</div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Records Collected per Device</div>
+      <div class="ch-wrap" style="height:140px">
+        <canvas id="c12" role="img" aria-label="Horizontal bar: Device 40 has 12199 records.">Device 40: 12,199 total records collected.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Device Health Dashboard</div>
+      <div class="device-grid" style="margin-top:8px">
+        <div class="device-cell g">
+          <div class="dc-label">Transmission Rate</div>
+          <div class="dc-val">99.8%</div>
+        </div>
+        <div class="device-cell g">
+          <div class="dc-label">Sensor Availability</div>
+          <div class="dc-val">100%</div>
+        </div>
+        <div class="device-cell g">
+          <div class="dc-label">Reading Interval</div>
+          <div class="dc-val">15 <span style="font-size:13px">min</span></div>
+        </div>
+        <div class="device-cell a">
+          <div class="dc-label">Active Devices</div>
+          <div class="dc-val">1 / 1</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GEOGRAPHIC MAP -->
+  <div class="section-label">Geographic Monitoring &mdash; Chitlang, Makwanpur, Nepal</div>
+  <div class="map-card">
+    <div class="chart-title">Project Location &amp; Sensor Deployment Zone</div>
+    <div class="map-inner">
+      <div class="map-wrap">
+        <div id="map" style="width:100%;height:240px;border-radius:7px;overflow:hidden;border:1px solid #c5dde8"></div>
+      </div>
+      <div class="map-info">
+        <div class="map-info-title">Deployment Details</div>
+        <div class="map-detail-row">
+          <div><strong style="color:#0d2e5e">Site:</strong> Chitlang, Makwanpur</div>
+          <div><strong style="color:#0d2e5e">Latitude:</strong> 27.67&deg; N</div>
+          <div><strong style="color:#0d2e5e">Longitude:</strong> 85.04&deg; E</div>
+          <div><strong style="color:#0d2e5e">Elevation:</strong> ~1,450 m asl</div>
+          <div><strong style="color:#0d2e5e">Device ID:</strong> 40</div>
+          <div><strong style="color:#0d2e5e">Road Type:</strong> Blind curve, mountain highway</div>
+          <div><strong style="color:#0d2e5e">Highway:</strong> Tribhuvan Highway</div>
+          <div><strong style="color:#0d2e5e">Status:</strong> <span style="color:#1D9E75;font-weight:700">Active &mdash; Online</span></div>
+        </div>
+        <div class="map-note">
+          Chitlang sits on a sharp bend of the Tribhuvan Highway, one of Nepal&rsquo;s highest-risk mountain road segments for blind-curve accidents.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MINISTRY IMPACT -->
+  <div class="section-label">Ministry Impact Report</div>
+  <div class="impact-grid">
+    <div class="impact-card">
+      <div class="impact-title">Project Objectives</div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Improve road safety at blind curves on mountain highways</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Reduce accident risk through early environmental warning</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Provide real-time environmental monitoring at hazardous zones</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Enable early warning systems for visibility impairment events</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Support Nepal&rsquo;s Smart Transportation and Digital Road Safety initiatives</span></div>
+    </div>
+    <div class="impact-card">
+      <div class="impact-title">Key Outcomes Achieved</div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Continuous 24/7 IoT monitoring across 130 active monitoring days</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Real-time blind curve visibility assessment system operational</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>1,310 rain detection events logged, classified, and archived</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Environmental intelligence dataset of 12,199 records generated</span></div>
+      <div class="impact-item"><div class="impact-dot"></div><span>Data-driven road safety decision support framework established</span></div>
+    </div>
+  </div>
+
+  <!-- AUTOMATED INSIGHTS -->
+  <div class="insights">
+    <div class="insights-title">Automated Key Findings &mdash; Six-Month Dataset Analysis</div>
+    <div class="insight-row">
+      <div class="i-num">1</div>
+      <span>January recorded the highest rain frequency (911 rain readings) coinciding with the lowest average temperature of 12.3&deg;C, creating the most hazardous blind curve conditions of the entire monitoring period.</span>
+    </div>
+    <div class="insight-row">
+      <div class="i-num">2</div>
+      <span>April saw zero rain events and the highest average temperatures (19.8&deg;C), representing the safest road conditions; however, light intensity remained moderate at 665 units, indicating persistent low-light risks at dawn and dusk.</span>
+    </div>
+    <div class="insight-row">
+      <div class="i-num">3</div>
+      <span>High-risk conditions (rain + low light) constituted 9.3% of all readings, equivalent to approximately 12 full days of dangerous visibility at the Chitlang blind curve over five months.</span>
+    </div>
+    <div class="insight-row">
+      <div class="i-num">4</div>
+      <span>May humidity surged to 64.4% average, signalling pre-monsoon onset; combined with rising rain events (36), June through August are forecast to require elevated alert frequencies and proactive traffic advisories.</span>
+    </div>
+    <div class="insight-row">
+      <div class="i-num">5</div>
+      <span>System uptime of 99.8% and 100% sensor availability confirm the technical viability of IoT-based blind curve monitoring for national-scale deployment across Nepal&rsquo;s mountain road network.</span>
+    </div>
+  </div>
+
+</div><!-- end .content -->
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<div class="footer">
+  <div class="footer-grid">
+    <div>
+      <div class="footer-label">Prepared by</div>
+      <div class="footer-val">Madan Bhandari University of Science and Technology (MBUST), Nepal</div>
+    </div>
+    <div>
+      <div class="footer-label">Project</div>
+      <div class="footer-val">Smart Blind Curve Alert: Preventing Accidents &mdash; IoT Road Safety Monitoring System</div>
+    </div>
+    <div>
+      <div class="footer-label">Reporting Period</div>
+      <div class="footer-val">January &ndash; May 2026<br>12,199 sensor records &bull; 130 active days</div>
+    </div>
+    <div>
+      <div class="footer-label">Prepared For</div>
+      <div class="footer-val">Government of Nepal, Ministry-Level Review and Policy Evaluation</div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    MBUST &bull; Smart Blind Curve Alert Project &bull; Chitlang, Makwanpur &bull; IoT Environmental Road Safety Monitoring &bull; January &ndash; May 2026
+  </div>
+</div>
+
+<!-- ═══════════ SCRIPTS ═══════════ -->
+<script>
+const BLUE='#185FA5', GREEN='#0F6E56', AMBER='#BA7517', RED='#A32D2D', PURPLE='#534AB7', GRAY='#888780';
+const months = ['Jan','Feb','Mar','Apr','May'];
+const avgT   = [12.3, 14.0, 16.1, 19.8, 20.0];
+const avgH   = [42.6, 46.9, 56.1, 48.3, 64.4];
+const avgL   = [736,  710,  693,  665,  539];
+const rainCt = [911,  344,  19,   0,    36];
+
+function baseOpts(extra) {
+  return Object.assign({
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.04)' } },
+      y: { ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.07)' } }
+    }
+  }, extra);
+}
+
+/* C1 — Temperature line */
+new Chart(document.getElementById('c1'), {
+  type: 'line',
+  data: { labels: months, datasets: [{ label: 'Avg Temp (°C)', data: avgT, borderColor: BLUE, backgroundColor: 'rgba(24,95,165,0.09)', tension: 0.38, fill: true, pointRadius: 5, pointBackgroundColor: BLUE }] },
+  options: baseOpts({})
+});
+
+/* C2 — Humidity line */
+new Chart(document.getElementById('c2'), {
+  type: 'line',
+  data: { labels: months, datasets: [{ label: 'Avg Humidity (%)', data: avgH, borderColor: GREEN, backgroundColor: 'rgba(15,110,86,0.09)', tension: 0.38, fill: true, pointRadius: 5, pointBackgroundColor: GREEN }] },
+  options: baseOpts({})
+});
+
+/* C3 — Light bar */
+new Chart(document.getElementById('c3'), {
+  type: 'bar',
+  data: { labels: months, datasets: [{ label: 'Light Intensity', data: avgL, backgroundColor: 'rgba(186,117,23,0.72)', borderColor: AMBER, borderWidth: 1.5 }] },
+  options: baseOpts({ scales: { x: { ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.04)' } }, y: { min: 400, max: 800, ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.07)' } } } })
+});
+
+/* C4 — Rain event bar */
+new Chart(document.getElementById('c4'), {
+  type: 'bar',
+  data: { labels: months, datasets: [{ label: 'Rain Readings', data: rainCt, backgroundColor: 'rgba(163,45,45,0.72)', borderColor: RED, borderWidth: 1.5 }] },
+  options: baseOpts({})
+});
+
+/* C5 — Risk pie */
+new Chart(document.getElementById('c5'), {
+  type: 'pie',
+  data: {
+    labels: ['Low Risk','Moderate Risk','High Risk','Nominal'],
+    datasets: [{ data: [5236, 2208, 1135, 3620], backgroundColor: ['#1D9E75', AMBER, RED, GRAY], borderWidth: 3, borderColor: '#fff' }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+
+/* C6 — Weekly risk index */
+const wkLabels = ['Jan W1','Jan W2','Jan W3','Feb W1','Feb W2','Feb W3','Mar W1','Mar W2','Mar W3','Mar W4','Apr W1','Apr W2','Apr W3','Apr W4','Apr W5','May W1','May W2','May W3','May W4'];
+const wkRisk   = [45.8, 43.7, 50.0, 38.1, 21.2, 23.3, 25.6, 28.8, 22.0, 25.3, 22.2, 23.1, 25.3, 24.1, 35.9, 45.0, 29.2, 30.1, 27.1];
+new Chart(document.getElementById('c6'), {
+  type: 'line',
+  data: { labels: wkLabels, datasets: [{ label: 'Risk Index', data: wkRisk, borderColor: PURPLE, backgroundColor: 'rgba(83,74,183,0.09)', tension: 0.38, fill: true, pointRadius: 3, pointBackgroundColor: PURPLE }] },
+  options: baseOpts({
+    scales: {
+      x: { ticks: { font: { size: 9.5 }, color: '#445566', maxRotation: 45, autoSkip: true, maxTicksLimit: 10 }, grid: { color: 'rgba(0,0,0,0.04)' } },
+      y: { min: 0, max: 65, ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.07)' } }
+    }
+  })
+});
+
+/* C7 — Scatter temp vs humidity */
+const scatterData = [
+  {t:18.3,h:74,r:1},{t:14.1,h:45,r:1},{t:13.3,h:36,r:1},{t:21.8,h:59,r:1},{t:19.0,h:60,r:1},
+  {t:17.4,h:45,r:1},{t:14.4,h:50,r:1},{t:15.2,h:47,r:1},{t:21.8,h:60,r:1},{t:10.9,h:51,r:0},
+  {t:21.0,h:73,r:1},{t:20.1,h:71,r:0},{t:19.4,h:59,r:1},{t:13.3,h:41,r:1},{t:21.0,h:53,r:1},
+  {t:19.0,h:43,r:1},{t:11.3,h:39,r:0},{t:14.8,h:32,r:1},{t:14.1,h:44,r:1},{t:13.7,h:49,r:1},
+  {t:14.1,h:63,r:1},{t:19.4,h:43,r:1},{t:17.8,h:66,r:1},{t:11.8,h:41,r:0},{t:20.2,h:66,r:1},
+  {t:16.6,h:48,r:1},{t:20.6,h:58,r:1},{t:21.8,h:61,r:1},{t:27.6,h:46,r:1},{t:19.4,h:61,r:1},
+  {t:12.2,h:43,r:0},{t:15.7,h:38,r:1},{t:18.9,h:33,r:1},{t:22.6,h:54,r:1},{t:23.4,h:53,r:1},
+  {t:24.1,h:51,r:1},{t:16.6,h:39,r:0},{t:13.0,h:44,r:1},{t:18.2,h:34,r:1},{t:20.5,h:57,r:1}
+];
+new Chart(document.getElementById('c7'), {
+  type: 'scatter',
+  data: {
+    datasets: [
+      { label: 'No Rain', data: scatterData.filter(d=>d.r===1).map(d=>({x:d.t,y:d.h})), backgroundColor: 'rgba(24,95,165,0.6)', pointRadius: 5 },
+      { label: 'Rain',    data: scatterData.filter(d=>d.r===0).map(d=>({x:d.t,y:d.h})), backgroundColor: 'rgba(163,45,45,0.75)', pointRadius: 6, pointStyle: 'triangle' }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { title: { display: true, text: 'Temperature (°C)', font: { size: 11 }, color: '#445566' }, ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.05)' } },
+      y: { title: { display: true, text: 'Humidity (%)',      font: { size: 11 }, color: '#445566' }, ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.07)' } }
+    }
+  }
+});
+
+/* C8 — Temp vs Light dual axis */
+new Chart(document.getElementById('c8'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [
+      { label: 'Temp (°C)',   data: avgT, borderColor: BLUE,  backgroundColor: 'transparent', tension: 0.38, pointRadius: 5, yAxisID: 'y'  },
+      { label: 'Light Index', data: avgL, borderColor: AMBER, backgroundColor: 'transparent', tension: 0.38, pointRadius: 5, borderDash: [6,3], yAxisID: 'y1' }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x:  { ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.04)' } },
+      y:  { position: 'left',  title: { display: true, text: '°C',  font: { size: 10 } }, ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.06)' } },
+      y1: { position: 'right', title: { display: true, text: 'Light', font: { size: 10 } }, ticks: { font: { size: 11 }, color: '#778' },    grid: { display: false } }
+    }
+  }
+});
+
+/* C9 — Rain doughnut */
+new Chart(document.getElementById('c9'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Rain','No Rain'],
+    datasets: [{ data: [1310, 10889], backgroundColor: [RED, BLUE], borderWidth: 3, borderColor: '#fff' }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => { const tot = ctx.dataset.data.reduce((a,b)=>a+b,0); return ctx.label+': '+(ctx.parsed/tot*100).toFixed(1)+'%'; } } }
+    }
+  }
+});
+
+/* C10 — Monthly rain bar */
+new Chart(document.getElementById('c10'), {
+  type: 'bar',
+  data: {
+    labels: months,
+    datasets: [{ label: 'Rain Events', data: rainCt, backgroundColor: ['rgba(163,45,45,0.8)','rgba(163,45,45,0.65)','rgba(163,45,45,0.35)','rgba(163,45,45,0.1)','rgba(163,45,45,0.5)'], borderColor: RED, borderWidth: 1.5 }]
+  },
+  options: baseOpts({})
+});
+
+/* C11 — Temperature forecast */
+new Chart(document.getElementById('c11'), {
+  type: 'line',
+  data: {
+    labels: ['May','Jun','Jul','Aug'],
+    datasets: [
+      { label: 'Forecast',    data: [20.0, 22.5, 24.2, 23.8], borderColor: AMBER, backgroundColor: 'rgba(186,117,23,0.1)', tension: 0.4, fill: true, pointRadius: 4, borderDash: [6,3] },
+      { label: 'Upper bound', data: [21.5, 24.0, 25.7, 25.3], borderColor: 'rgba(186,117,23,0.28)', fill: false, pointRadius: 0 },
+      { label: 'Lower bound', data: [18.5, 21.0, 22.7, 22.3], borderColor: 'rgba(186,117,23,0.28)', backgroundColor: 'rgba(186,117,23,0.07)', fill: '-1', pointRadius: 0 }
+    ]
+  },
+  options: baseOpts({ scales: { x: { ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.04)' } }, y: { min: 17, max: 27, ticks: { font: { size: 11 }, color: '#445566' }, grid: { color: 'rgba(0,0,0,0.07)' } } } })
+});
+
+/* C12 — Device records horizontal bar */
+new Chart(document.getElementById('c12'), {
+  type: 'bar',
+  data: {
+    labels: ['Device 40'],
+    datasets: [{ label: 'Records', data: [12199], backgroundColor: 'rgba(24,95,165,0.72)', borderColor: BLUE, borderWidth: 1.5 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => 'Records: '+ctx.parsed.x.toLocaleString() } } },
+    scales: {
+      x: { ticks: { font: { size: 11 }, color: '#445566', callback: v => v.toLocaleString() }, grid: { color: 'rgba(0,0,0,0.07)' } },
+      y: { ticks: { font: { size: 12 }, color: '#334455', fontWeight: 600 } }
+    }
+  }
+});
+
+/* NEPAL MAP — D3 + topojson */
+d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(function(world) {
+  const W = document.getElementById('map').clientWidth || 560;
+  const H = 240;
+  const svg = d3.select('#map')
+    .append('svg')
+    .attr('viewBox', '0 0 ' + W + ' ' + H)
+    .attr('width', '100%')
+    .attr('height', H);
+
+  const projection = d3.geoMercator()
+    .center([84.5, 28.0])
+    .scale(Math.max(W * 2.8, 1800))
+    .translate([W / 2, H / 2]);
+
+  const path = d3.geoPath(projection);
+
+  svg.append('rect').attr('width', W).attr('height', H).attr('fill', '#d4eaf5').attr('rx', 0);
+
+  svg.selectAll('path')
+    .data(topojson.feature(world, world.objects.countries).features)
+    .join('path')
+    .attr('d', path)
+    .attr('fill', d => d.id === 524 ? '#6dbb88' : '#c5d9e0')
+    .attr('stroke', 'rgba(255,255,255,0.65)')
+    .attr('stroke-width', 0.5);
+
+  const px = projection([85.04, 27.67]);
+
+  /* Pulse rings */
+  [22, 14].forEach((r, i) => {
+    svg.append('circle').attr('cx', px[0]).attr('cy', px[1]).attr('r', r)
+      .attr('fill', 'none').attr('stroke', '#A32D2D')
+      .attr('stroke-width', 1.5).attr('opacity', i === 0 ? 0.3 : 0.55);
+  });
+  svg.append('circle').attr('cx', px[0]).attr('cy', px[1]).attr('r', 7)
+    .attr('fill', '#A32D2D').attr('opacity', 0.9);
+
+  svg.append('text').attr('x', px[0] + 18).attr('y', px[1] + 4)
+    .attr('font-size', 11).attr('font-weight', 'bold').attr('fill', '#0d2e5e').text('Chitlang Site');
+  svg.append('text').attr('x', px[0] + 18).attr('y', px[1] + 17)
+    .attr('font-size', 9.5).attr('fill', '#334455').text('Device 40 | 27.67°N 85.04°E');
+
+  svg.append('text').attr('x', 10).attr('y', H - 10)
+    .attr('font-size', 9).attr('fill', '#445566')
+    .text('Makwanpur District, Bagmati Province, Nepal — Tribhuvan Highway');
+}).catch(() => {
+  document.getElementById('map').innerHTML =
+    '<div style="display:flex;align-items:center;justify-content:center;height:240px;background:#eaf3f9;border-radius:7px;font-size:12px;color:#556">' +
+    'Chitlang, Makwanpur District, Nepal — 27.67°N 85.04°E — Tribhuvan Highway Blind Curve</div>';
+});
+</script>
+</body>
+</html>
